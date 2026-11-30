@@ -9,7 +9,72 @@ mod ui;
 
 mod delegate {
     include!("../src/ui/delegate.rs");
-    use objc2_foundation::NSIndexSet;
+    use objc2_foundation::{NSIndexSet, NSPoint};
+
+    define_class!(
+        #[unsafe(super = NSObject)]
+        #[thread_kind = MainThreadOnly]
+        #[ivars = Cell<NSInteger>]
+        struct ChooserRows;
+
+        unsafe impl NSObjectProtocol for ChooserRows {}
+
+        unsafe impl NSTableViewDataSource for ChooserRows {
+            #[unsafe(method(numberOfRowsInTableView:))]
+            fn number_of_rows(&self, _table: &NSTableView) -> NSInteger {
+                self.ivars().get()
+            }
+        }
+    );
+
+    fn assert_chooser_scroll(delegate: &Delegate, chooser: &ui::Chooser, long_url: &str) {
+        let mtm = delegate.mtm();
+        let table = &chooser.table;
+        let rows = ChooserRows::alloc(mtm).set_ivars(Cell::new(12));
+        let rows: Retained<ChooserRows> = unsafe { msg_send![super(rows), init] };
+        unsafe { table.setDataSource(Some(ProtocolObject::from_ref(&*rows))) };
+        let content = crate::app::ChooserContent {
+            preview: NSString::from_str(long_url),
+            domain: Some("example.invalid".into()),
+            selected_row: 0,
+            count: 1,
+            profile_notice: Some(browsers::ProfileNotice::NoProfiles),
+        };
+        let update = |count| {
+            rows.ivars().set(count);
+            chooser.update(Some(&content), count as usize, true, false, mtm);
+            chooser
+                .window
+                .contentView()
+                .unwrap()
+                .layoutSubtreeIfNeeded();
+        };
+        update(12);
+        assert_eq!(table.rowHeight(), 44.0);
+        let scroll = table.enclosingScrollView().unwrap();
+        assert_eq!(scroll.verticalScrollElasticity(), NSScrollElasticity::None);
+        let fifth = table.rectOfRow(4);
+        let visible = table.visibleRect();
+        assert_eq!(visible.origin.y, 0.0);
+        assert!(fifth.origin.y + fifth.size.height <= visible.size.height);
+        let assert_scroll_end = |count: NSInteger| {
+            table.scrollPoint(NSPoint::new(0.0, 10_000.0));
+            let visible = table.visibleRect();
+            let last = table.rectOfRow(count - 1);
+            let blank_space =
+                visible.origin.y + visible.size.height - last.origin.y - last.size.height;
+            assert!(
+                blank_space.abs() < 1.0,
+                "{count} rows: visible {visible:?}, final row {last:?}"
+            );
+        };
+        assert_scroll_end(12);
+        update(2);
+        assert_scroll_end(2);
+        assert_eq!(table.visibleRect().origin.y, 0.0);
+        unsafe { table.setDataSource(Some(ProtocolObject::from_ref(delegate))) };
+        chooser.update(None, 0, false, false, mtm);
+    }
 
     fn timeout_preferences(enabled: bool, browser_id: &str, excluded: &[String]) {
         preferences(enabled, browser_id, excluded, &[]);
@@ -733,7 +798,7 @@ mod delegate {
                     );
                     assert!(!chooser.window.isOpaque());
                     backdrop.layoutSubtreeIfNeeded();
-                    assert!(chooser.table.frame().size.height >= 100.0);
+                    assert!(chooser.table.visibleRect().size.height >= chooser.table.rowHeight());
                     assert!(chooser.table.frame().size.width > 0.0);
                     assert_eq!(
                         chooser.table.numberOfRows(),
@@ -771,7 +836,6 @@ mod delegate {
                             chooser.profile_details.action(),
                             Some(sel!(showProfileSettings:))
                         );
-                        assert!(chooser.table.frame().size.height >= 100.0);
                         let selected = chooser.table.rectOfRow(0);
                         let visible = chooser.table.visibleRect();
                         assert!(selected.origin.y >= visible.origin.y);
@@ -959,6 +1023,7 @@ mod delegate {
                         long_url
                     );
                     pasteboard.clearContents();
+                    assert_chooser_scroll(delegate, chooser, &long_url);
                     println!(
                         "Native smoke test passed: pre-launch and warm URL callbacks, settings, chooser layout, stable selection, rule prompts, failure/retry, queue, cancellation, decoded Safe Links preview and copy, long-URL wrapping and bounded window geometry. Snapshots: target/native-chooser.png, target/native-settings.png and target/native-long-url.png"
                     );

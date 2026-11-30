@@ -15,6 +15,10 @@ use crate::{
     delegate::Delegate,
 };
 
+const WINDOW_PADDING: f64 = 24.0;
+const CHOOSER_WIDTH: f64 = 480.0;
+const CHOOSER_VISIBLE_ROWS: usize = 5;
+
 pub fn browser_drag_type() -> &'static NSString {
     ns_string!("io.github.miguelcaravantes.choobro.browser-order")
 }
@@ -22,6 +26,8 @@ pub fn browser_drag_type() -> &'static NSString {
 pub struct Chooser {
     pub window: Retained<NSWindow>,
     pub table: Retained<NSTableView>,
+    root: Retained<NSStackView>,
+    list_height: Retained<NSLayoutConstraint>,
     pub preview: Retained<NSTextField>,
     pub copy: Retained<NSButton>,
     pub remember: Retained<NSButton>,
@@ -119,7 +125,21 @@ impl Chooser {
             self.remember.setState(NSControlStateValueOff);
             self.remember.setHidden(true);
         }
-        reload_table(&self.table);
+        self.table.reloadData();
+        let list_height = if browser_count == 0 {
+            self.table.rowHeight()
+        } else {
+            let last_visible_row = self
+                .table
+                .rectOfRow(browser_count.min(CHOOSER_VISIBLE_ROWS) as isize - 1);
+            last_visible_row.origin.y + last_visible_row.size.height
+        };
+        self.list_height.setConstant(list_height);
+        self.window.setContentSize(NSSize::new(
+            CHOOSER_WIDTH,
+            self.root.fittingSize().height + 2.0 * WINDOW_PADDING,
+        ));
+        self.root.layoutSubtreeIfNeeded();
         if browser_count > 0 {
             self.table.selectRowIndexes_byExtendingSelection(
                 &NSIndexSet::indexSetWithIndex(content.selected_row),
@@ -467,15 +487,16 @@ fn window(
     let root = stack(mtm, true);
     content.addSubview(&root);
     NSLayoutConstraint::activateConstraints(&NSArray::from_retained_slice(&[
-        root.widthAnchor().constraintEqualToConstant(width - 48.0),
+        root.widthAnchor()
+            .constraintEqualToConstant(width - 2.0 * WINDOW_PADDING),
         root.leadingAnchor()
-            .constraintEqualToAnchor_constant(&content.leadingAnchor(), 24.0),
+            .constraintEqualToAnchor_constant(&content.leadingAnchor(), WINDOW_PADDING),
         root.trailingAnchor()
-            .constraintEqualToAnchor_constant(&content.trailingAnchor(), -24.0),
+            .constraintEqualToAnchor_constant(&content.trailingAnchor(), -WINDOW_PADDING),
         root.topAnchor()
-            .constraintEqualToAnchor_constant(&content.topAnchor(), 24.0),
+            .constraintEqualToAnchor_constant(&content.topAnchor(), WINDOW_PADDING),
         root.bottomAnchor()
-            .constraintEqualToAnchor_constant(&content.bottomAnchor(), -24.0),
+            .constraintEqualToAnchor_constant(&content.bottomAnchor(), -WINDOW_PADDING),
     ]));
     (window, root)
 }
@@ -493,7 +514,7 @@ pub fn chooser(target: &Delegate) -> Chooser {
     backdrop.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
     let (window, root) = window(
         "Choose Browser",
-        480.0,
+        CHOOSER_WIDTH,
         400.0,
         &backdrop,
         NSWindowStyleMask::Titled | NSWindowStyleMask::FullSizeContentView,
@@ -546,15 +567,16 @@ pub fn chooser(target: &Delegate) -> Chooser {
     table.setBackgroundColor(&NSColor::clearColor());
     let scroll = NSScrollView::new(mtm);
     scroll.setDrawsBackground(false);
+    scroll.setVerticalScrollElasticity(NSScrollElasticity::None);
     scroll.setDocumentView(Some(&table));
     scroll.setHasVerticalScroller(true);
     scroll.setAutohidesScrollers(true);
     root.addArrangedSubview(&scroll);
     fill_width(&scroll, &root);
-    scroll
+    let list_height = scroll
         .heightAnchor()
-        .constraintGreaterThanOrEqualToConstant(100.0)
-        .setActive(true);
+        .constraintEqualToConstant(table.rowHeight());
+    list_height.setActive(true);
 
     let remember = unsafe {
         NSButton::checkboxWithTitle_target_action(
@@ -612,6 +634,8 @@ pub fn chooser(target: &Delegate) -> Chooser {
     Chooser {
         window,
         table,
+        root,
+        list_height,
         preview,
         copy,
         remember,
