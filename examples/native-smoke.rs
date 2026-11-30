@@ -720,15 +720,19 @@ mod delegate {
                     let application = NSApplication::sharedApplication(delegate.mtm());
                     delegate.open_urls(sel!(application:openURLs:), &application, &urls);
                     assert!(chooser.window.isVisible());
-                    assert!(
-                        chooser.window.contentView().unwrap().wantsLayer(),
-                        "chooser content must use native layer backing"
-                    );
-                    chooser
+                    let backdrop = chooser
                         .window
                         .contentView()
                         .unwrap()
-                        .layoutSubtreeIfNeeded();
+                        .downcast::<NSVisualEffectView>()
+                        .expect("chooser content must be a native visual effect view");
+                    assert!(backdrop.wantsLayer());
+                    assert_eq!(
+                        backdrop.blendingMode(),
+                        NSVisualEffectBlendingMode::BehindWindow
+                    );
+                    assert!(!chooser.window.isOpaque());
+                    backdrop.layoutSubtreeIfNeeded();
                     assert!(chooser.table.frame().size.height >= 100.0);
                     assert!(chooser.table.frame().size.width > 0.0);
                     assert_eq!(

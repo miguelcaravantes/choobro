@@ -21,7 +21,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSRunningApplication", "NSSavePanel", "NSScrollView", "NSScroller", "NSSegmentedControl", "NSClipView", "NSStackView",
     "NSStatusBar", "NSStatusItem", "NSStatusBarButton", "NSTableCellView",
     "NSTableColumn", "NSTableView", "NSTableHeaderView", "NSText", "NSTextField", "NSUserInterfaceLayout",
-    "NSView", "NSViewController", "NSWindow", "NSWorkspace", "NSUserInterfaceItemIdentification",
+    "NSView", "NSViewController", "NSVisualEffectView", "NSWindow", "NSWorkspace", "NSUserInterfaceItemIdentification",
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std", "block2", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSError", "NSGeometry",

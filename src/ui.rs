@@ -450,18 +450,19 @@ fn window(
     title: &str,
     width: f64,
     height: f64,
+    content: &NSView,
+    style: NSWindowStyleMask,
     target: &Delegate,
 ) -> (Retained<NSWindow>, Retained<NSStackView>) {
     let mtm = target.mtm();
     let controller = NSViewController::new(mtm);
-    controller.setView(&NSView::new(mtm));
+    controller.setView(content);
     let window = NSWindow::windowWithContentViewController(&controller);
-    window.setStyleMask(NSWindowStyleMask::Titled | NSWindowStyleMask::Closable);
+    window.setStyleMask(style);
     window.setContentSize(NSSize::new(width, height));
     window.setTitle(&NSString::from_str(title));
     window.setDelegate(Some(ProtocolObject::from_ref(target)));
     window.center();
-    let content = window.contentView().expect("window content view");
     content.setWantsLayer(true);
     let root = stack(mtm, true);
     content.addSubview(&root);
@@ -487,8 +488,21 @@ fn fill_width(view: &NSView, root: &NSView) {
 
 pub fn chooser(target: &Delegate) -> Chooser {
     let mtm = target.mtm();
-    let (window, root) = window("Choose Browser", 480.0, 400.0, target);
-    window.setStyleMask(NSWindowStyleMask::Titled);
+    let backdrop = NSVisualEffectView::new(mtm);
+    backdrop.setMaterial(NSVisualEffectMaterial::Popover);
+    backdrop.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+    let (window, root) = window(
+        "Choose Browser",
+        480.0,
+        400.0,
+        &backdrop,
+        NSWindowStyleMask::Titled | NSWindowStyleMask::FullSizeContentView,
+        target,
+    );
+    window.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+    window.setTitlebarAppearsTransparent(true);
+    window.setOpaque(false);
+    window.setBackgroundColor(Some(&NSColor::clearColor()));
     let heading = label("Open with…", mtm);
     heading.setFont(Some(&NSFont::boldSystemFontOfSize(20.0)));
     let header = stack(mtm, false);
@@ -529,7 +543,9 @@ pub fn chooser(target: &Delegate) -> Chooser {
         table.setDoubleAction(Some(sel!(openBrowser:)));
     }
     table.setAccessibilityLabel(Some(ns_string!("Browser choices")));
+    table.setBackgroundColor(&NSColor::clearColor());
     let scroll = NSScrollView::new(mtm);
+    scroll.setDrawsBackground(false);
     scroll.setDocumentView(Some(&table));
     scroll.setHasVerticalScroller(true);
     scroll.setAutohidesScrollers(true);
@@ -811,7 +827,14 @@ pub fn rule_browser_cell(
 
 pub fn settings(target: &Delegate, configuring: bool) -> Settings {
     let mtm = target.mtm();
-    let (window, root) = window("ChooBro Settings", 560.0, 620.0, target);
+    let (window, root) = window(
+        "ChooBro Settings",
+        560.0,
+        620.0,
+        &NSView::new(mtm),
+        NSWindowStyleMask::Titled | NSWindowStyleMask::Closable,
+        target,
+    );
     let heading = label("Browsers", mtm);
     heading.setFont(Some(&NSFont::boldSystemFontOfSize(20.0)));
     let refresh = button("", ButtonAction::Settings, target);
