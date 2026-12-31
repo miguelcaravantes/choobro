@@ -7,6 +7,8 @@ use objc2_foundation::{
     NSArray, NSBundle, NSDictionary, NSError, NSString, NSURL, NSUserDefaults, ns_string,
 };
 
+use objc2_uniform_type_identifiers::UTType;
+
 #[path = "browsers/chrome.rs"]
 mod chrome;
 
@@ -116,6 +118,9 @@ pub fn normalize_domain(input: &str) -> Option<String> {
 }
 
 pub fn url_domain(url: &NSURL) -> Option<String> {
+    if url.isFileURL() {
+        return None;
+    }
     url.host()
         .and_then(|host| normalize_domain(&host.to_string()))
 }
@@ -525,8 +530,23 @@ fn eligible(id: &str, path: &str, own_path: &str) -> bool {
     !id.is_empty() && id != BUNDLE_ID && path != own_path
 }
 
-pub fn discover(schemes: &BTreeSet<String>) -> Vec<Browser> {
-    discover_handlers(schemes, true)
+pub fn discover(mut schemes: BTreeSet<String>) -> Vec<Browser> {
+    if !schemes.remove("file") {
+        return discover_handlers(&schemes, true);
+    }
+    let mut browsers = if schemes.is_empty() {
+        discover_all()
+    } else {
+        discover_handlers(&schemes, true)
+    };
+    let html = UTType::typeWithIdentifier(ns_string!("public.html")).expect("system HTML type");
+    let html_paths: BTreeSet<_> = NSWorkspace::sharedWorkspace()
+        .URLsForApplicationsToOpenContentType(&html)
+        .iter()
+        .filter_map(|url| url.path().map(|path| path.to_string()))
+        .collect();
+    browsers.retain(|browser| html_paths.contains(&browser.path));
+    browsers
 }
 
 pub fn discover_all() -> Vec<Browser> {

@@ -151,7 +151,7 @@ impl Chooser {
             .setStringValue(&NSString::from_str(&if browser_count == 0 {
                 "No enabled browsers. Open Settings to enable or refresh browsers.".into()
             } else if content.count > 1 {
-                format!("Open all {} links in the selected browser.", content.count)
+                format!("Open all {} items in the selected browser.", content.count)
             } else {
                 "Use ↑ ↓ to choose, Return to open, or Escape to cancel.".into()
             }));
@@ -318,9 +318,9 @@ impl Settings {
 
 pub fn confirm_quit(mtm: MainThreadMarker) -> bool {
     let alert = NSAlert::new(mtm);
-    alert.setMessageText(ns_string!("Quit with pending links?"));
+    alert.setMessageText(ns_string!("Quit with pending requests?"));
     alert.setInformativeText(ns_string!(
-        "Pending links are kept only in memory and will be discarded."
+        "Pending links and files are kept only in memory and will be discarded."
     ));
     alert.addButtonWithTitle(ns_string!("Keep ChooBro Open"));
     alert.addButtonWithTitle(ns_string!("Quit"));

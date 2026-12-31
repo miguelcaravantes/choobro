@@ -42,6 +42,7 @@ Open ChooBro, click **Make Default Browser…** in Settings, and approve the mac
 ## Make it yours
 
 - **Open:** choose a browser and press Return, click Open, or double-click its row.
+- **Local HTML:** in Finder, Control-click a `.html` or `.htm` file and choose **Open With → ChooBro**. To use ChooBro when double-clicking, choose **Get Info → Open with → ChooBro → Change All…** for that file type. Local HTML files always ask you to pick a browser, even when auto-open is enabled.
 - **Cancel:** press Escape or click Cancel.
 - **Copy:** click Copy Link or press ⌘C. You get the full URL, even when the preview ends in an ellipsis; the chooser stays open.
 - **Customize:** click **CB → Settings** in the menu bar to hide browsers or refresh the list. Browsers are alphabetical by default; choose **Sort → Manual**, then drag browsers or use the arrows beside the list to set the chooser order. Your manual order is saved when you switch back to alphabetical. New browsers appear at the end in manual mode.
@@ -66,7 +67,7 @@ For DMG installs, replace the app in Applications. Preferences survive updates. 
 
 ## Good to know
 
-- Only HTTP/HTTPS links sent to the system default browser are handled. Embedded or app-forced browsers bypass ChooBro.
+- ChooBro handles HTTP/HTTPS links sent to the system default browser and local `.html` and `.htm` files opened with ChooBro. Embedded or app-forced browsers bypass ChooBro.
 - **Microsoft Safe Links:** For recognized Teams and Outlook Safe Links, ChooBro previews and copies the decoded destination and uses its domain for browser rules. Opening still sends the original wrapper to the selected browser, preserving Microsoft’s Safe Links check. Pasting the copied destination opens it directly, outside that check.
 - Experimental profile support is limited to Google Chrome and Chrome Beta profiles in their standard macOS data directories. ChooBro reads the local profile list only when the option is enabled and a supported Chrome version is available. If macOS blocks profile access, use **Profile Access Denied…** in the chooser to open the Profiles tab. It identifies the affected Chrome version and offers **Open Files & Folders…** and folder selection. The regular browser rows still work. Opening a profile passes the links as Chrome launch arguments, which other local processes may be able to see; use the regular Chrome row for sensitive links. Chrome profile launches support about 24 KiB of combined link text per request; longer requests stay in the chooser so you can select a regular browser. Private windows aren't supported.
 - Older macOS compatibility, startup speed, and RAM usage haven't been fully verified or benchmarked.

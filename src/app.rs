@@ -113,6 +113,9 @@ impl App {
             return None;
         }
         let requests = self.requests.borrow();
+        if requests.includes_files() {
+            return None;
+        }
         let rules = load();
         let route = browsers::rule_route(&rules, requests.destinations()?)?;
         self.cancel_timeout();
@@ -165,7 +168,7 @@ impl App {
         };
         let selected = selected.and_then(|index| self.browser(index));
         let excluded = browsers::exclusions();
-        let mut browsers: Vec<_> = browsers::discover(&schemes)
+        let mut browsers: Vec<_> = browsers::discover(schemes)
             .into_iter()
             .filter(|browser| !excluded.contains(&browser.id))
             .collect();
@@ -298,7 +301,10 @@ impl App {
     }
 
     pub fn claim_timeout(&self) -> bool {
-        self.has_pending() && !self.busy() && self.timeout_unclaimed.replace(false)
+        self.has_pending()
+            && !self.busy()
+            && self.timeout_unclaimed.replace(false)
+            && !self.requests.borrow().includes_files()
     }
 
     pub fn cancel_timeout(&self) {
@@ -424,6 +430,33 @@ mod tests {
 
     fn urls(value: &str) -> Retained<NSArray<NSURL>> {
         NSArray::from_retained_slice(&[NSURL::URLWithString(&NSString::from_str(value)).unwrap()])
+    }
+
+    #[test]
+    fn local_files_require_manual_choice_without_affecting_the_next_web_request() {
+        let app = App::default();
+        assert_eq!(
+            app.receive(&urls("file://localhost/tmp/index.html")),
+            Incoming::Show
+        );
+        assert!(!app.claim_timeout());
+        assert!(
+            app.claim_route_with(|| panic!("file requests must not load domain rules"))
+                .is_none()
+        );
+        let next = urls("https://localhost");
+        assert_eq!(app.receive(&next), Incoming::Queued);
+        assert!(app.begin_dispatch(Some("browser")).is_some());
+        assert_eq!(app.dispatch_finished(true), (true, None));
+        assert!(app.claim_timeout());
+        assert_eq!(
+            app.claim_route_with(|| vec![browsers::Rule {
+                kind: browsers::MatchKind::Domain,
+                pattern: "localhost".into(),
+                target_key: "browser".into(),
+            }]),
+            Some(browsers::RuleRoute::Target("browser".into()))
+        );
     }
 
     #[test]

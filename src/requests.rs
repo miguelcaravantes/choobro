@@ -16,12 +16,12 @@ impl Rejection {
     pub fn message(self) -> (&'static str, &'static str) {
         match self {
             Self::Unsupported => (
-                "Unsupported link",
-                "ChooBro accepts only absolute HTTP and HTTPS links with a host. This request was not opened.",
+                "Unsupported link or file",
+                "ChooBro accepts HTTP and HTTPS links with a host and local .html or .htm files. This request was not opened.",
             ),
             Self::Full => (
-                "Pending link limit reached",
-                "This request was not added. ChooBro holds up to 256 pending links and 8 MiB of URL text. Open or cancel pending links, or send a smaller batch, then try again.",
+                "Pending request limit reached",
+                "This request was not added. ChooBro holds up to 256 pending links or files and 8 MiB of URL text. Open or cancel pending requests, or send a smaller batch, then try again.",
             ),
         }
     }
@@ -36,6 +36,27 @@ pub fn is_web_url(url: &NSURL) -> bool {
             )
         })
         && url.host().is_some_and(|host| !host.is_empty())
+}
+
+fn is_local_html(url: &NSURL) -> bool {
+    url.isFileURL()
+        && url.baseURL().is_none()
+        && !url.hasDirectoryPath()
+        && url.host().is_none_or(|host| {
+            host.is_empty() || host.to_string().eq_ignore_ascii_case("localhost")
+        })
+        && url.user().is_none()
+        && url.password().is_none()
+        && url.port().is_none()
+        && url
+            .path()
+            .is_some_and(|path| path.to_string().starts_with('/'))
+        && url.pathExtension().is_some_and(|extension| {
+            matches!(
+                extension.to_string().to_ascii_lowercase().as_str(),
+                "html" | "htm"
+            )
+        })
 }
 
 fn safelink_destination(url: &NSURL) -> Option<Retained<NSURL>> {
@@ -115,7 +136,10 @@ impl Requests {
             bytes += length;
             original.push(url);
         }
-        if !original.iter().all(|url| is_web_url(url)) {
+        if !original
+            .iter()
+            .all(|url| is_web_url(url) || is_local_html(url))
+        {
             return Err(Rejection::Unsupported);
         }
         let destinations: Vec<_> = original.iter().map(link_destination).collect();
@@ -133,6 +157,11 @@ impl Requests {
 
     pub fn current(&self) -> Option<&NSArray<NSURL>> {
         self.pending.front().map(|pending| &*pending.urls)
+    }
+
+    pub fn includes_files(&self) -> bool {
+        self.current()
+            .is_some_and(|urls| urls.iter().any(|url| url.isFileURL()))
     }
 
     pub fn destinations(&self) -> Option<&NSArray<NSURL>> {
@@ -260,6 +289,50 @@ mod tests {
         assert_eq!(requests.push(&wrapper), Err(Rejection::Full));
         assert_eq!(requests.pending_urls, 1);
         assert_eq!(requests.pending_bytes, prefix.len());
+    }
+
+    #[test]
+    fn queues_local_html_without_rewriting_the_file_urls() {
+        let batch = NSArray::from_retained_slice(&[
+            urls("file:///tmp/my%20page.HTML#section").objectAtIndex(0),
+            urls("file://localhost/tmp/another.HtM").objectAtIndex(0),
+            urls("https://example.com").objectAtIndex(0),
+        ]);
+        let mut requests = Requests::default();
+        assert_eq!(requests.push(&batch), Ok(()));
+        assert!(requests.includes_files());
+        for (original, forwarded) in batch.iter().zip(requests.begin().unwrap().iter()) {
+            assert!(std::ptr::eq(&*original, &*forwarded));
+        }
+    }
+
+    #[test]
+    fn rejects_remote_relative_and_non_html_files() {
+        let mut requests = Requests::default();
+        for value in [
+            "file://server/tmp/index.html",
+            "file://user@localhost/tmp/index.html",
+            "file://localhost:80/tmp/index.html",
+            "file:index.html",
+            "file:///tmp/folder.html/",
+            "file:///tmp/document.pdf",
+            "file:///tmp/page.html.txt",
+            "file:///tmp/script?name=page.html",
+        ] {
+            assert_eq!(
+                requests.push(&urls(value)),
+                Err(Rejection::Unsupported),
+                "{value}"
+            );
+        }
+        let base = urls("file:///tmp/").objectAtIndex(0);
+        let relative =
+            NSURL::URLWithString_relativeToURL(&NSString::from_str("index.html"), Some(&base))
+                .unwrap();
+        assert_eq!(
+            requests.push(&NSArray::from_retained_slice(&[relative])),
+            Err(Rejection::Unsupported)
+        );
     }
 
     #[test]

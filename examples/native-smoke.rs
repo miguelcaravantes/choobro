@@ -170,6 +170,20 @@ mod delegate {
                         let exclusions: Vec<_> = browsers::exclusions().into_iter().collect();
                         delegate.cancel_request(sel!(cancelRequest:), None);
                         timeout_preferences(true, &browser.id, &exclusions);
+                        let file = ns_string!("file://localhost/tmp/local%20page.HTML");
+                        let files =
+                            NSArray::from_retained_slice(&[NSURL::URLWithString(file).unwrap()]);
+                        delegate.open_urls(
+                            sel!(application:openURLs:),
+                            &NSApplication::sharedApplication(delegate.mtm()),
+                            &files,
+                        );
+                        assert!(state.app.has_pending());
+                        assert_eq!(&*chooser.preview.stringValue(), file);
+                        assert!(chooser.remember.isHidden());
+                        assert!(state.timeout.borrow().is_none());
+                        assert!(state.countdown.borrow().is_none());
+                        delegate.cancel_request(sel!(cancelRequest:), None);
                         let urls = NSArray::from_retained_slice(&[NSURL::URLWithString(
                             ns_string!("https://example.invalid/timeout"),
                         )

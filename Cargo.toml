@@ -1,6 +1,6 @@
 [package]
 name = "choobro"
-version = "0.2.6"
+version = "0.2.7"
 edition = "2024"
 rust-version = "1.91"
 license = "MIT"
@@ -20,7 +20,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSLayoutConstraint", "NSLayoutAnchor", "NSMenu", "NSMenuItem", "NSOpenPanel", "NSPanel", "NSParagraphStyle", "NSPasteboard", "NSPasteboardItem", "NSPopUpButton", "NSResponder",
     "NSRunningApplication", "NSSavePanel", "NSScrollView", "NSScroller", "NSSegmentedControl", "NSClipView", "NSStackView",
     "NSStatusBar", "NSStatusItem", "NSStatusBarButton", "NSTableCellView",
-    "NSTableColumn", "NSTableView", "NSTableHeaderView", "NSText", "NSTextField", "NSUserInterfaceLayout",
+    "NSTableColumn", "NSTableView", "NSTableHeaderView", "NSText", "NSTextField", "NSUserInterfaceLayout", "objc2-uniform-type-identifiers",
     "NSView", "NSViewController", "NSVisualEffectView", "NSWindow", "NSWorkspace", "NSUserInterfaceItemIdentification",
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
@@ -28,6 +28,7 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
     "NSDate", "NSTimer", "NSIndexSet", "NSJSONSerialization", "NSNotification", "NSObjCRuntime", "NSObject", "NSOperation", "NSPathUtilities", "NSProcessInfo", "NSRange", "NSString", "NSURL",
     "NSUserDefaults", "NSValue",
 ] }
+objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType"] }
 
 [profile.release]
 panic = "abort"
